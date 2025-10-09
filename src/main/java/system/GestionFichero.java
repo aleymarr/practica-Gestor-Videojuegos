@@ -8,6 +8,7 @@ import java.io.File;
  * basadas en ficheros (SequentialFile y RandomFile).
  * Contiene la lógica común para la gestión de rutas y directorios.
  */
+
 public abstract class GestionFichero extends SistemaPersistencia {
 
     protected static final String DIRECTORIO_RAIZ = "data";

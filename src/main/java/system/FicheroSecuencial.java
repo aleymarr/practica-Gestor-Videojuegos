@@ -231,6 +231,8 @@ public class FicheroSecuencial extends GestionFichero {
     public List<VideoJuego> transacionVideoJuego(String idUsuario) throws ExcepcionDePersistencia {
         // Para ficheros secuenciales, una "transacción" simple es simplemente leer todo
         // el contenido.
+        // Si se necesitara lógica adicional (como bloqueo de fichero, etc.), se podría
+        // implementar aquí.
         return listaCompletaVideoJuego(idUsuario);
     }
 
