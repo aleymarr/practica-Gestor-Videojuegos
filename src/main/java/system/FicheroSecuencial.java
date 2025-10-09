@@ -20,6 +20,14 @@ import java.util.Scanner;
  * Implementación de la persistencia mediante acceso secuencial a un fichero de
  * texto (CSV).
  * Cada videojuego se guarda como una línea en el fichero.
+ * Los campos están separados por punto y coma (;).
+ * Esta clase maneja la lectura y escritura completa del fichero para cada
+ * operación.
+ * Hereda de GestionFichero, que proporciona la lógica común para la gestión de
+ * rutas y directorios.
+ * Implementa todos los métodos abstractos definidos en SistemaPersistencia.
+ * NOTA: Esta implementación asume que los datos en el fichero están bien
+ * formateados.
  */
 public class FicheroSecuencial extends GestionFichero {
 
@@ -95,6 +103,7 @@ public class FicheroSecuencial extends GestionFichero {
         } catch (FileNotFoundException e) {
             // Este caso es improbable gracias a la comprobación de .exists() pero se
             // mantiene por seguridad
+
             return juegos;
         }
         return juegos;
@@ -233,6 +242,7 @@ public class FicheroSecuencial extends GestionFichero {
         // el contenido.
         // Si se necesitara lógica adicional (como bloqueo de fichero, etc.), se podría
         // implementar aquí.
+
         return listaCompletaVideoJuego(idUsuario);
     }
 

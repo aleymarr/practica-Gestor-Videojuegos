@@ -10,6 +10,8 @@ import java.util.List;
  * Separa la interfaz de la implementación, permitiendo cambiar el modo de
  * guardado
  * (secuencial, aleatorio, base de datos) sin alterar el resto de la aplicación.
+ * Cada implementación concreta debe proporcionar su propia lógica para los
+ * métodos abstractos definidos aquí.
  */
 public abstract class SistemaPersistencia {
 

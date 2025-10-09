@@ -7,6 +7,8 @@ import java.io.File;
  * persistencia
  * basadas en ficheros (SequentialFile y RandomFile).
  * Contiene la lógica común para la gestión de rutas y directorios.
+ * Hereda de SistemaPersistencia, por lo que obliga a implementar todos los
+ * métodos abstractos definidos allí.
  */
 
 public abstract class GestionFichero extends SistemaPersistencia {
