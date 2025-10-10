@@ -21,9 +21,11 @@ import java.util.stream.Collectors;
  */
 public class FicheroAleatorio extends GestionFichero {
 
-    // NUEVO: Se define el subdirectorio para este formato.
+    // --- PROPIEDADES CORREGIDAS Y COMPLETAS ---
     private static final String SUBDIRECTORIO = "random";
+    private static final String NOMBRE_BASE = "videojuegos"; // Constante que faltaba
     private static final String EXTENSION_DATOS = ".dat";
+    private static final String EXTENSION_INDICE = ".idx"; // Constante que faltaba
 
     private static final int TAMANIO_ID = 36; // Suficiente para un UUID
     private static final int TAMANIO_REGISTRO_INDICE = TAMANIO_ID + Long.BYTES + Integer.BYTES + 1; // ID + pos + len +
@@ -68,9 +70,7 @@ public class FicheroAleatorio extends GestionFichero {
 
     // --- Métodos de Ayuda (Privados) ---
 
-    // Ejemplo de corrección en `buscarIndicePorId`:
     private RegistroIndice buscarIndicePorId(String idUsuario, String id) throws ExcepcionDePersistencia {
-        // CORREGIDO: Se pasa el subdirectorio como parámetro.
         File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
         if (!ficheroIndice.exists()) {
             return null;
@@ -114,8 +114,9 @@ public class FicheroAleatorio extends GestionFichero {
             throw new ExcepcionDePersistencia("Ya existe un videojuego activo con el ID: " + juego.obtenerId());
         }
 
-        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
-        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        // CORREGIDO: Se pasan 3 parámetros a la llamada del método.
+        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS);
+        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
 
         try (RandomAccessFile rafDatos = new RandomAccessFile(ficheroDatos, "rw");
                 RandomAccessFile rafIndice = new RandomAccessFile(ficheroIndice, "rw")) {
@@ -142,7 +143,8 @@ public class FicheroAleatorio extends GestionFichero {
             throw new ExcepcionDePersistencia("No se encontró un videojuego activo con el ID: " + juegoId);
         }
 
-        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
+        // CORREGIDO: Se pasan 3 parámetros a la llamada del método.
+        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS);
         try (RandomAccessFile rafDatos = new RandomAccessFile(ficheroDatos, "r")) {
             rafDatos.seek(registro.posicion);
             byte[] buffer = new byte[registro.longitud];
@@ -175,7 +177,8 @@ public class FicheroAleatorio extends GestionFichero {
 
     @Override
     public void eliminarVideoJuego(String idUsuario, String juegoId) throws ExcepcionDePersistencia {
-        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        // CORREGIDO: Se pasan 3 parámetros a la llamada del método.
+        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
         if (!ficheroIndice.exists()) {
             throw new ExcepcionDePersistencia("No se encontró un videojuego con el ID " + juegoId);
         }
@@ -206,17 +209,19 @@ public class FicheroAleatorio extends GestionFichero {
         escribirTodosLosJuegos(idUsuario, juegosActivos);
     }
 
-    @Override // CORREGIDO: Se añade la anotación @Override.
+    @Override
     public List<VideoJuego> leerTodosLosRegistros(String idUsuario) throws ExcepcionDePersistencia {
         List<VideoJuego> todosLosJuegos = new ArrayList<>();
-        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        // CORREGIDO: Se pasan 3 parámetros a la llamada del método.
+        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
         if (!ficheroIndice.exists()) {
             return todosLosJuegos;
         }
 
         try (RandomAccessFile rafIndice = new RandomAccessFile(ficheroIndice, "r");
                 RandomAccessFile rafDatos = new RandomAccessFile(
-                        obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS), "r")) {
+                        // CORREGIDO: Se pasan 3 parámetros a la llamada del método.
+                        obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS), "r")) {
 
             long numRegistros = rafIndice.length() / TAMANIO_REGISTRO_INDICE;
             for (int i = 0; i < numRegistros; i++) {
@@ -236,8 +241,9 @@ public class FicheroAleatorio extends GestionFichero {
 
     @Override
     public void escribirTodosLosJuegos(String idUsuario, List<VideoJuego> juegos) throws ExcepcionDePersistencia {
-        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
-        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        // CORREGIDO: Se pasan 3 parámetros a la llamada del método.
+        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS);
+        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
 
         ficheroDatos.delete();
         ficheroIndice.delete();
@@ -263,8 +269,9 @@ public class FicheroAleatorio extends GestionFichero {
 
     @Override
     public String analizarFichero(String idUsuario) {
-        File fDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
-        File fIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        // CORREGIDO: Se pasan 3 parámetros a las llamadas del método.
+        File fDatos = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS);
+        File fIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
 
         if (!fDatos.exists() || !fIndice.exists()) {
             return "Los ficheros para el modo Acceso Aleatorio aún no han sido creados.";
@@ -290,15 +297,12 @@ public class FicheroAleatorio extends GestionFichero {
         }
     }
 
-    // CORREGIDO: El método `creacionCopia` ahora usa el nuevo helper y la ruta
-    // correcta.
     @Override
     public void creacionCopia(String idUsuario) throws ExcepcionDePersistencia {
-        // CORREGIDO: Se obtiene la ruta del directorio de backup de forma centralizada.
         File dirCopia = obtenerRutaDirectorioBackup(idUsuario);
-
         String marcaDeTiempo = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(java.time.LocalDateTime.now());
 
+        // CORREGIDO: Se pasan 3 parámetros a las llamadas del método.
         File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS);
         File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
 
@@ -316,15 +320,13 @@ public class FicheroAleatorio extends GestionFichero {
         }
     }
 
-    // CORREGIDO: Se debe actualizar la llamada en todos los métodos relevantes.
     @Override
     public List<File> obtenerFicherosDeDatos(String idUsuario) {
+        // CORREGIDO: Se pasan 3 parámetros a las llamadas del método.
         return Arrays.asList(
                 obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS),
                 obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE));
     }
-
-    // --- MÉTODOS AÑADIDOS PARA CORREGIR EL ERROR DE COMPILACIÓN ---
 
     @Override
     public void importarVideoJuego(String idUsuario, String rutaArchivo) throws ExcepcionDePersistencia {
