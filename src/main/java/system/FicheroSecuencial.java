@@ -1,6 +1,6 @@
 package main.java.system;
 
-import main.java.exception.ExcepcionDePersistencia;
+import main.java.exception.*; // Importar todas las nuevas excepciones
 import main.java.model.VideoJuego;
 
 import java.io.File;
@@ -126,16 +126,15 @@ public class FicheroSecuencial extends GestionFichero {
     }
 
     @Override
-    public void guardarVideoJuego(String idUsuario, VideoJuego juego) throws ExcepcionDePersistencia {
+    public void guardarVideoJuego(String idUsuario, VideoJuego juego)
+            throws DuplicidadDeIdentificadoresExcepcion, ExcepcionDePersistencia {
         List<VideoJuego> todosLosJuegos = leerTodosLosRegistros(idUsuario);
-        boolean yaExiste = todosLosJuegos.stream()
-                .anyMatch(j -> j.obtenerId().equals(juego.obtenerId()));
-
+        boolean yaExiste = todosLosJuegos.stream().anyMatch(j -> j.obtenerId().equals(juego.obtenerId()));
         if (yaExiste) {
-            throw new ExcepcionDePersistencia(
+            // LANZAR EXCEPCIÓN ESPECÍFICA
+            throw new DuplicidadDeIdentificadoresExcepcion(
                     "Operación cancelada: Ya existe un videojuego con el ID " + juego.obtenerId());
         }
-
         todosLosJuegos.add(juego);
         escribirTodosLosJuegos(idUsuario, todosLosJuegos);
     }
