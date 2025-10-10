@@ -4,17 +4,9 @@ import main.java.model.VideoJuego;
 import main.java.exception.ExcepcionDePersistencia;
 import java.util.List;
 
-/**
- * Define el contrato público para cualquier sistema de persistencia de
- * videojuegos.
- * Separa la interfaz de la implementación, permitiendo cambiar el modo de
- * guardado
- * (secuencial, aleatorio, base de datos) sin alterar el resto de la aplicación.
- * Cada implementación concreta debe proporcionar su propia lógica para los
- * métodos abstractos definidos aquí.
- */
 public abstract class SistemaPersistencia {
 
+    // ... métodos existentes ...
     public abstract void guardarVideoJuego(String idUsuario, VideoJuego juego) throws ExcepcionDePersistencia;
 
     public abstract void actualizarVideoJuego(String idUsuario, VideoJuego actualizarJuego)
@@ -32,8 +24,14 @@ public abstract class SistemaPersistencia {
 
     public abstract void creacionCopia(String idUsuario) throws ExcepcionDePersistencia;
 
-    // Este método parece duplicar la funcionalidad de listaCompletaVideoJuego, se
-    // podría revisar su propósito.
-    // Por ahora, lo mantenemos según el código original.
     public abstract List<VideoJuego> transacionVideoJuego(String idUsuario) throws ExcepcionDePersistencia;
+
+    /**
+     * Elimina permanentemente los registros marcados como inactivos (borrado
+     * lógico).
+     * 
+     * @param idUsuario El identificador del usuario.
+     * @throws ExcepcionDePersistencia si ocurre un error durante la operación.
+     */
+    public abstract void compactarDatos(String idUsuario) throws ExcepcionDePersistencia;
 }

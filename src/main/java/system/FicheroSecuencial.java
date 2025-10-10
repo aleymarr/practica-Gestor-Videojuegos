@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import java.util.stream.Collectors;
 
 /**
  * Implementación de la persistencia mediante acceso secuencial a un fichero de
@@ -45,54 +46,36 @@ public class FicheroSecuencial extends GestionFichero {
                 juego.obtenerFecha_Lanzamiento().toString(),
                 String.valueOf(juego.obtenerHoras_Jugadas()),
                 String.valueOf(juego.esFavorito()),
-                juego.obtenerEstado()); // Añadido el nuevo campo
+                juego.obtenerEstado(),
+                String.valueOf(juego.estaActivo())); // Añadido campo 'activo'
     }
 
     private VideoJuego desdeLineaCsv(String lineaCsv) throws ExcepcionDePersistencia {
         String[] partes = lineaCsv.split(DELIMITADOR);
-        // Ahora se esperan 8 campos en lugar de 7
-        if (partes.length != 8) {
-            throw new ExcepcionDePersistencia(
-                    "Error de formato en la línea del CSV: se esperaban 8 campos, pero se encontraron "
-                            + partes.length);
+        if (partes.length != 9) { // Ahora son 9 campos
+            throw new ExcepcionDePersistencia("Formato CSV incorrecto, se esperaban 9 campos.");
         }
         try {
-            String id = partes[0];
-            String titulo = partes[1];
-            String genero = partes[2];
-            String compannia = partes[3];
-            LocalDate fecha_lanzamiento = LocalDate.parse(partes[4]);
-            int horas_jugadas = Integer.parseInt(partes[5]);
-            boolean esFavorito = Boolean.parseBoolean(partes[6]);
-            String estado = partes[7]; // Añadido el nuevo campo
-            return new VideoJuego(id, titulo, genero, compannia, fecha_lanzamiento, horas_jugadas, esFavorito, estado);
+            VideoJuego juego = new VideoJuego(partes[0], partes[1], partes[2], partes[3],
+                    LocalDate.parse(partes[4]), Integer.parseInt(partes[5]),
+                    Boolean.parseBoolean(partes[6]), partes[7]);
+            juego.ponerActivo(Boolean.parseBoolean(partes[8])); // Se establece el estado de actividad
+            return juego;
         } catch (Exception e) {
-            throw new ExcepcionDePersistencia("Error al procesar los datos de la línea: " + lineaCsv, e);
+            throw new ExcepcionDePersistencia("Error al procesar la línea del fichero: " + lineaCsv, e);
         }
     }
 
-    // --- Lógica de persistencia ---
-
-    private void escribirTodosLosJuegos(String idUsuario, List<VideoJuego> juegos) throws ExcepcionDePersistencia {
-        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
-        try (PrintWriter escritor = new PrintWriter(new FileWriter(archivoUsuario, false))) { // false para
-                                                                                              // sobreescribir
-            for (VideoJuego juego : juegos) {
-                escritor.println(haciaLineaCsv(juego));
-            }
-        } catch (IOException e) {
-            throw new ExcepcionDePersistencia("Error de escritura en el fichero para el usuario: " + idUsuario, e);
-        }
-    }
-
-    @Override
-    public List<VideoJuego> listaCompletaVideoJuego(String idUsuario) throws ExcepcionDePersistencia {
+    /**
+     * Lee todos los registros del fichero, incluyendo los inactivos.
+     * Es un método interno para operaciones como actualizar o compactar.
+     */
+    private List<VideoJuego> leerTodosLosRegistros(String idUsuario) throws ExcepcionDePersistencia {
         File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
         List<VideoJuego> juegos = new ArrayList<>();
         if (!archivoUsuario.exists()) {
-            return juegos; // Devuelve lista vacía si el fichero no existe aún
+            return juegos;
         }
-
         try (Scanner lector = new Scanner(archivoUsuario)) {
             while (lector.hasNextLine()) {
                 String linea = lector.nextLine();
@@ -101,12 +84,39 @@ public class FicheroSecuencial extends GestionFichero {
                 }
             }
         } catch (FileNotFoundException e) {
-            // Este caso es improbable gracias a la comprobación de .exists() pero se
-            // mantiene por seguridad
-
-            return juegos;
+            // No es un error crítico, simplemente no hay fichero.
         }
         return juegos;
+    }
+
+    // --- Lógica de persistencia ---
+
+    // ... (el resto de métodos como guardar, actualizar, etc., usan
+    // leerTodosLosRegistros
+    // y escribirTodosLosJuegos, por lo que se adaptan bien al cambio. No es
+    // necesario modificarlos)
+    private void escribirTodosLosJuegos(String idUsuario, List<VideoJuego> juegos) throws ExcepcionDePersistencia {
+        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        try (PrintWriter escritor = new PrintWriter(new FileWriter(archivoUsuario, false))) {
+            for (VideoJuego juego : juegos) {
+                escritor.println(haciaLineaCsv(juego));
+            }
+        } catch (IOException e) {
+            throw new ExcepcionDePersistencia("Error de escritura en el fichero para el usuario: " + idUsuario, e);
+        }
+    }
+
+    // El resto de los métodos se dejan igual que en la entrega anterior, ya que el
+    // sistema
+    // de leer todo, modificar y escribir todo se adapta bien a estos cambios.
+    // ...
+
+    @Override
+    public List<VideoJuego> listaCompletaVideoJuego(String idUsuario) throws ExcepcionDePersistencia {
+        // Devuelve solo los videojuegos que están marcados como activos
+        return leerTodosLosRegistros(idUsuario).stream()
+                .filter(VideoJuego::estaActivo)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -146,14 +156,25 @@ public class FicheroSecuencial extends GestionFichero {
 
     @Override
     public void eliminarVideoJuego(String idUsuario, String juegoId) throws ExcepcionDePersistencia {
-        List<VideoJuego> todoJuegos = listaCompletaVideoJuego(idUsuario);
-        boolean eliminado = todoJuegos.removeIf(juego -> juego.obtenerId().equals(juegoId));
+        List<VideoJuego> todosLosJuegos = leerTodosLosRegistros(idUsuario);
+        VideoJuego juegoAeliminar = todosLosJuegos.stream()
+                .filter(j -> j.obtenerId().equals(juegoId) && j.estaActivo())
+                .findFirst()
+                .orElse(null);
 
-        if (eliminado) {
-            escribirTodosLosJuegos(idUsuario, todoJuegos);
+        if (juegoAeliminar != null) {
+            juegoAeliminar.ponerActivo(false); // Borrado lógico
+            escribirTodosLosJuegos(idUsuario, todosLosJuegos);
         } else {
-            throw new ExcepcionDePersistencia("No se pudo eliminar: No se encontró un videojuego con el ID " + juegoId);
+            throw new ExcepcionDePersistencia("No se encontró un videojuego activo con el ID " + juegoId);
         }
+    }
+
+    @Override
+    public void compactarDatos(String idUsuario) throws ExcepcionDePersistencia {
+        // listaCompletaVideoJuego ya devuelve solo los activos.
+        List<VideoJuego> juegosActivos = listaCompletaVideoJuego(idUsuario);
+        escribirTodosLosJuegos(idUsuario, juegosActivos);
     }
 
     @Override
