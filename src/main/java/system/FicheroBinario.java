@@ -23,6 +23,8 @@ import java.util.stream.Collectors;
  */
 public class FicheroBinario extends GestionFichero {
 
+    // --- PROPIEDADES CORREGIDAS ---
+    private static final String SUBDIRECTORIO = "binary";
     public static final String NOMBRE_FICHERO = "videojuegos.dat";
 
     // --- Métodos de Lectura/Escritura de Fichero ---
@@ -30,7 +32,8 @@ public class FicheroBinario extends GestionFichero {
     @Override
     public List<VideoJuego> leerTodosLosRegistros(String idUsuario) throws ExcepcionDePersistencia {
         List<VideoJuego> juegos = new ArrayList<>();
-        File fichero = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        File fichero = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         if (!fichero.exists()) {
             return juegos;
         }
@@ -52,7 +55,7 @@ public class FicheroBinario extends GestionFichero {
                 juegos.add(juego);
             }
         } catch (EOFException e) {
-            // Fin de fichero alcanzado, es normal y esperado. No es un error.
+            // Fin de fichero alcanzado, es normal y esperado.
         } catch (IOException e) {
             throw new ExcepcionDePersistencia("Error al leer el fichero binario.", e);
         }
@@ -61,7 +64,8 @@ public class FicheroBinario extends GestionFichero {
 
     @Override
     public void escribirTodosLosJuegos(String idUsuario, List<VideoJuego> juegos) throws ExcepcionDePersistencia {
-        File fichero = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        File fichero = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         try (DataOutputStream dos = new DataOutputStream(new FileOutputStream(fichero))) {
             for (VideoJuego juego : juegos) {
                 dos.writeUTF(juego.obtenerId());
@@ -151,7 +155,8 @@ public class FicheroBinario extends GestionFichero {
 
     @Override
     public String analizarFichero(String idUsuario) {
-        File fichero = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        File fichero = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         if (!fichero.exists()) {
             return "El fichero para el modo Binario (.dat) aún no ha sido creado.";
         }
@@ -175,14 +180,14 @@ public class FicheroBinario extends GestionFichero {
 
     @Override
     public void creacionCopia(String idUsuario) throws ExcepcionDePersistencia {
-        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         if (!archivoUsuario.exists()) {
             throw new ExcepcionDePersistencia("No hay datos que respaldar para el usuario: " + idUsuario);
         }
-        File directorioCopia = new File(archivoUsuario.getParentFile(), SUBDIRECTORIO_COPIAS);
-        if (!directorioCopia.exists()) {
-            directorioCopia.mkdirs();
-        }
+        // CORREGIDO: Se usa el método centralizado para obtener la ruta de backup.
+        File directorioCopia = obtenerRutaDirectorioBackup(idUsuario);
+
         String marcaDeTiempo = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(java.time.LocalDateTime.now());
         String nombreArchivoCopia = "copia_" + marcaDeTiempo + ".dat";
         File archivoCopia = new File(directorioCopia, nombreArchivoCopia);
@@ -195,23 +200,18 @@ public class FicheroBinario extends GestionFichero {
 
     @Override
     public List<File> obtenerFicherosDeDatos(String idUsuario) {
-        return Arrays.asList(obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO));
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        return Arrays.asList(obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO));
     }
-
-    // --- MÉTODOS CORREGIDOS / AÑADIDOS ---
 
     @Override
     public void importarVideoJuego(String idUsuario, String rutaArchivo) throws ExcepcionDePersistencia {
-        // Esta operación no es compatible con el formato binario, ya que se espera un
-        // CSV.
         throw new UnsupportedOperationException(
                 "La importación desde CSV no es compatible con el modo de Fichero Binario.");
     }
 
     @Override
     public void exportarVideoJuego(String idUsuario, String rutaArchivo) throws ExcepcionDePersistencia {
-        // Esta operación no es compatible con el formato binario, ya que se espera un
-        // CSV.
         throw new UnsupportedOperationException(
                 "La exportación a CSV no es compatible con el modo de Fichero Binario.");
     }

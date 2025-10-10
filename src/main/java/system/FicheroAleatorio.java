@@ -21,9 +21,9 @@ import java.util.stream.Collectors;
  */
 public class FicheroAleatorio extends GestionFichero {
 
+    // NUEVO: Se define el subdirectorio para este formato.
+    private static final String SUBDIRECTORIO = "random";
     private static final String EXTENSION_DATOS = ".dat";
-    private static final String EXTENSION_INDICE = ".idx";
-    private static final String NOMBRE_BASE = "videojuegos";
 
     private static final int TAMANIO_ID = 36; // Suficiente para un UUID
     private static final int TAMANIO_REGISTRO_INDICE = TAMANIO_ID + Long.BYTES + Integer.BYTES + 1; // ID + pos + len +
@@ -68,8 +68,10 @@ public class FicheroAleatorio extends GestionFichero {
 
     // --- Métodos de Ayuda (Privados) ---
 
+    // Ejemplo de corrección en `buscarIndicePorId`:
     private RegistroIndice buscarIndicePorId(String idUsuario, String id) throws ExcepcionDePersistencia {
-        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        // CORREGIDO: Se pasa el subdirectorio como parámetro.
+        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
         if (!ficheroIndice.exists()) {
             return null;
         }
@@ -288,17 +290,17 @@ public class FicheroAleatorio extends GestionFichero {
         }
     }
 
+    // CORREGIDO: El método `creacionCopia` ahora usa el nuevo helper y la ruta
+    // correcta.
     @Override
     public void creacionCopia(String idUsuario) throws ExcepcionDePersistencia {
-        File dirUsuario = new File(DIRECTORIO_RAIZ, idUsuario);
-        File dirCopia = new File(dirUsuario, SUBDIRECTORIO_COPIAS);
-        if (!dirCopia.exists())
-            dirCopia.mkdirs();
+        // CORREGIDO: Se obtiene la ruta del directorio de backup de forma centralizada.
+        File dirCopia = obtenerRutaDirectorioBackup(idUsuario);
 
         String marcaDeTiempo = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(java.time.LocalDateTime.now());
 
-        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
-        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS);
+        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE);
 
         File copiaDatos = new File(dirCopia, NOMBRE_BASE + "_" + marcaDeTiempo + EXTENSION_DATOS);
         File copiaIndice = new File(dirCopia, NOMBRE_BASE + "_" + marcaDeTiempo + EXTENSION_INDICE);
@@ -314,11 +316,12 @@ public class FicheroAleatorio extends GestionFichero {
         }
     }
 
+    // CORREGIDO: Se debe actualizar la llamada en todos los métodos relevantes.
     @Override
     public List<File> obtenerFicherosDeDatos(String idUsuario) {
         return Arrays.asList(
-                obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS),
-                obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE));
+                obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_DATOS),
+                obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_BASE + EXTENSION_INDICE));
     }
 
     // --- MÉTODOS AÑADIDOS PARA CORREGIR EL ERROR DE COMPILACIÓN ---

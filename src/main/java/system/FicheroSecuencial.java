@@ -34,6 +34,8 @@ import java.util.stream.Collectors;
  */
 public class FicheroSecuencial extends GestionFichero {
 
+    // --- PROPIEDADES CORREGIDAS Y COMPLETAS ---
+    private static final String SUBDIRECTORIO = "text";
     public static final String NOMBRE_FICHERO = "videojuegos.csv";
     private static final String DELIMITADOR = ";";
     private final Charset codificacion;
@@ -83,7 +85,7 @@ public class FicheroSecuencial extends GestionFichero {
 
     @Override
     public List<VideoJuego> leerTodosLosRegistros(String idUsuario) throws ExcepcionDePersistencia {
-        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         List<VideoJuego> juegos = new ArrayList<>();
         if (!archivoUsuario.exists()) {
             return juegos;
@@ -103,7 +105,7 @@ public class FicheroSecuencial extends GestionFichero {
 
     @Override
     public void escribirTodosLosJuegos(String idUsuario, List<VideoJuego> juegos) throws ExcepcionDePersistencia {
-        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         try (PrintWriter escritor = new PrintWriter(
                 new OutputStreamWriter(new FileOutputStream(archivoUsuario), codificacion))) {
             for (VideoJuego juego : juegos) {
@@ -192,7 +194,8 @@ public class FicheroSecuencial extends GestionFichero {
 
     @Override
     public String analizarFichero(String idUsuario) {
-        File fichero = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se añade el subdirectorio a la llamada del método.
+        File fichero = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         if (!fichero.exists()) {
             return "El fichero para el modo Secuencial (CSV) aún no ha sido creado.";
         }
@@ -218,21 +221,17 @@ public class FicheroSecuencial extends GestionFichero {
 
     @Override
     public List<File> obtenerFicherosDeDatos(String idUsuario) {
-        return Arrays.asList(obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO));
+        return Arrays.asList(obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO));
     }
 
     @Override
     public void creacionCopia(String idUsuario) throws ExcepcionDePersistencia {
-        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         if (!archivoUsuario.exists()) {
             throw new ExcepcionDePersistencia("No hay datos que respaldar para el usuario: " + idUsuario);
         }
 
-        File directorioCopia = new File(archivoUsuario.getParentFile(), SUBDIRECTORIO_COPIAS);
-        if (!directorioCopia.exists()) {
-            directorioCopia.mkdirs();
-        }
-
+        File directorioCopia = obtenerRutaDirectorioBackup(idUsuario);
         String marcaDeTiempo = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(java.time.LocalDateTime.now());
         String nombreArchivoCopia = "copia_" + marcaDeTiempo + ".csv";
         File archivoCopia = new File(directorioCopia, nombreArchivoCopia);
@@ -244,8 +243,6 @@ public class FicheroSecuencial extends GestionFichero {
         }
     }
 
-    // --- MÉTODOS CORREGIDOS / AÑADIDOS ---
-
     @Override
     public void importarVideoJuego(String idUsuario, String rutaArchivoFuente) throws ExcepcionDePersistencia {
         File archivoFuente = new File(rutaArchivoFuente);
@@ -253,12 +250,8 @@ public class FicheroSecuencial extends GestionFichero {
             throw new ExcepcionDePersistencia("El fichero de importación no existe: " + rutaArchivoFuente);
         }
 
-        // Leemos todos los juegos existentes (activos e inactivos) para no perder
-        // datos.
         List<VideoJuego> juegosExistentes = leerTodosLosRegistros(idUsuario);
 
-        // Se usa un Scanner con la misma codificación que la clase para leer el fichero
-        // a importar.
         try (Scanner lector = new Scanner(
                 new InputStreamReader(new FileInputStream(archivoFuente), this.codificacion))) {
             while (lector.hasNextLine()) {
@@ -266,7 +259,6 @@ public class FicheroSecuencial extends GestionFichero {
                 if (!linea.trim().isEmpty()) {
                     VideoJuego juegoImportado = desdeLineaCsv(linea);
 
-                    // Evita duplicados por ID
                     boolean yaExiste = juegosExistentes.stream()
                             .anyMatch(g -> g.obtenerId().equals(juegoImportado.obtenerId()));
                     if (!yaExiste) {
@@ -283,9 +275,7 @@ public class FicheroSecuencial extends GestionFichero {
 
     @Override
     public void exportarVideoJuego(String idUsuario, String rutaArchivoDestino) throws ExcepcionDePersistencia {
-        // Para exportar, solo nos interesan los juegos activos.
         List<VideoJuego> juegosActivos = listaCompletaVideoJuego(idUsuario);
-
         File archivoDestino = new File(rutaArchivoDestino);
 
         try (PrintWriter escritor = new PrintWriter(

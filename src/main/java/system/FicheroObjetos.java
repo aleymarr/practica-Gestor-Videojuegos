@@ -22,6 +22,8 @@ import java.util.stream.Collectors;
  */
 public class FicheroObjetos extends GestionFichero {
 
+    // --- PROPIEDADES CORREGIDAS ---
+    private static final String SUBDIRECTORIO = "object";
     public static final String NOMBRE_FICHERO = "videojuegos.obj";
 
     // --- Métodos de Lectura/Escritura de Fichero (Centrales) ---
@@ -29,7 +31,8 @@ public class FicheroObjetos extends GestionFichero {
     @Override
     @SuppressWarnings("unchecked")
     public List<VideoJuego> leerTodosLosRegistros(String idUsuario) throws ExcepcionDePersistencia {
-        File fichero = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        File fichero = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         if (!fichero.exists() || fichero.length() == 0) {
             return new ArrayList<>();
         }
@@ -42,7 +45,8 @@ public class FicheroObjetos extends GestionFichero {
 
     @Override
     public void escribirTodosLosJuegos(String idUsuario, List<VideoJuego> juegos) throws ExcepcionDePersistencia {
-        File fichero = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        File fichero = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(fichero))) {
             oos.writeObject(juegos);
         } catch (IOException e) {
@@ -122,7 +126,8 @@ public class FicheroObjetos extends GestionFichero {
 
     @Override
     public String analizarFichero(String idUsuario) {
-        File fichero = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        File fichero = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         if (!fichero.exists()) {
             return "El fichero para el modo de Objetos (.obj) aún no ha sido creado.";
         }
@@ -146,14 +151,14 @@ public class FicheroObjetos extends GestionFichero {
 
     @Override
     public void creacionCopia(String idUsuario) throws ExcepcionDePersistencia {
-        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO);
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        File archivoUsuario = obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO);
         if (!archivoUsuario.exists()) {
             throw new ExcepcionDePersistencia("No hay datos que respaldar para el usuario: " + idUsuario);
         }
-        File directorioCopia = new File(archivoUsuario.getParentFile(), SUBDIRECTORIO_COPIAS);
-        if (!directorioCopia.exists()) {
-            directorioCopia.mkdirs();
-        }
+        // CORREGIDO: Se usa el método centralizado para obtener la ruta de backup.
+        File directorioCopia = obtenerRutaDirectorioBackup(idUsuario);
+
         String marcaDeTiempo = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(java.time.LocalDateTime.now());
         String nombreArchivoCopia = "copia_" + marcaDeTiempo + ".obj";
         File archivoCopia = new File(directorioCopia, nombreArchivoCopia);
@@ -166,23 +171,18 @@ public class FicheroObjetos extends GestionFichero {
 
     @Override
     public List<File> obtenerFicherosDeDatos(String idUsuario) {
-        return Arrays.asList(obtenerRutaFicheroUsuario(idUsuario, NOMBRE_FICHERO));
+        // CORREGIDO: Se pasa el subdirectorio a la llamada del método.
+        return Arrays.asList(obtenerRutaFicheroUsuario(idUsuario, SUBDIRECTORIO, NOMBRE_FICHERO));
     }
-
-    // --- MÉTODOS CORREGIDOS / AÑADIDOS ---
 
     @Override
     public void importarVideoJuego(String idUsuario, String rutaArchivo) throws ExcepcionDePersistencia {
-        // Esta operación no es compatible con el formato de objetos, ya que se espera
-        // un CSV.
         throw new UnsupportedOperationException(
                 "La importación desde CSV no es compatible con el modo de Fichero de Objetos.");
     }
 
     @Override
     public void exportarVideoJuego(String idUsuario, String rutaArchivo) throws ExcepcionDePersistencia {
-        // Esta operación no es compatible con el formato de objetos, ya que se espera
-        // un CSV.
         throw new UnsupportedOperationException(
                 "La exportación a CSV no es compatible con el modo de Fichero de Objetos.");
     }
