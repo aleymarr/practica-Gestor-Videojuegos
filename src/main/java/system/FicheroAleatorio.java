@@ -100,6 +100,7 @@ public class FicheroAleatorio extends GestionFichero {
     }
 
     /** Serializa un objeto VideoJuego a un array de bytes. */
+    /** Cambios */
     private byte[] serializar(VideoJuego juego) throws IOException {
         try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 ObjectOutputStream oos = new ObjectOutputStream(bos)) {
