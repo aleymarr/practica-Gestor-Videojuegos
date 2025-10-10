@@ -6,11 +6,11 @@ import main.java.model.VideoJuego;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDate;
+import java.text.DecimalFormat;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -25,20 +25,19 @@ public class FicheroAleatorio extends GestionFichero {
     private static final String EXTENSION_INDICE = ".idx";
     private static final String NOMBRE_BASE = "videojuegos";
 
-    // --- Definición del tamaño fijo para los registros del índice ---
-    private static final int TAMANIO_ID = 36; // Suficiente para un UUID o IDs largos
-    // long (8 bytes) + int (4 bytes) + boolean (1 byte) + String en bytes
-    private static final int TAMANIO_REGISTRO_INDICE = TAMANIO_ID + Long.BYTES + Integer.BYTES + 1;
+    private static final int TAMANIO_ID = 36; // Suficiente para un UUID
+    private static final int TAMANIO_REGISTRO_INDICE = TAMANIO_ID + Long.BYTES + Integer.BYTES + 1; // ID + pos + len +
+                                                                                                    // activo
 
     /**
      * Clase interna para representar y gestionar un registro en el fichero de
      * índice.
      */
     private static class RegistroIndice {
-        private String id;
-        private long posicion;
-        private int longitud;
-        private boolean activo;
+        String id;
+        long posicion;
+        int longitud;
+        boolean activo;
 
         RegistroIndice(String id, long posicion, int longitud, boolean activo) {
             this.id = id;
@@ -47,38 +46,28 @@ public class FicheroAleatorio extends GestionFichero {
             this.activo = activo;
         }
 
-        /**
-         * Escribe el registro en la posición actual del fichero de acceso aleatorio.
-         */
         public void escribir(RandomAccessFile raf) throws IOException {
-            // Escribir ID con tamaño fijo
             StringBuffer sb = new StringBuffer(id);
             sb.setLength(TAMANIO_ID);
             raf.writeBytes(sb.toString());
-
-            // Escribir resto de campos
             raf.writeLong(posicion);
             raf.writeInt(longitud);
             raf.writeBoolean(activo);
         }
 
-        /** Lee un registro desde la posición actual del fichero de acceso aleatorio. */
         public static RegistroIndice leer(RandomAccessFile raf) throws IOException {
             byte[] bufferId = new byte[TAMANIO_ID];
             raf.readFully(bufferId);
-            String id = new String(bufferId).trim(); // trim() para quitar espacios de relleno
-
+            String id = new String(bufferId).trim();
             long posicion = raf.readLong();
             int longitud = raf.readInt();
             boolean activo = raf.readBoolean();
-
             return new RegistroIndice(id, posicion, longitud, activo);
         }
     }
 
-    // --- Métodos de Ayuda ---
+    // --- Métodos de Ayuda (Privados) ---
 
-    /** Busca un registro en el fichero de índice por su ID. */
     private RegistroIndice buscarIndicePorId(String idUsuario, String id) throws ExcepcionDePersistencia {
         File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
         if (!ficheroIndice.exists()) {
@@ -87,7 +76,7 @@ public class FicheroAleatorio extends GestionFichero {
         try (RandomAccessFile raf = new RandomAccessFile(ficheroIndice, "r")) {
             long numeroRegistros = raf.length() / TAMANIO_REGISTRO_INDICE;
             for (int i = 0; i < numeroRegistros; i++) {
-                raf.seek(i * TAMANIO_REGISTRO_INDICE);
+                raf.seek((long) i * TAMANIO_REGISTRO_INDICE);
                 RegistroIndice registro = RegistroIndice.leer(raf);
                 if (registro.id.equals(id)) {
                     return registro;
@@ -99,8 +88,6 @@ public class FicheroAleatorio extends GestionFichero {
         return null;
     }
 
-    /** Serializa un objeto VideoJuego a un array de bytes. */
-    /** Cambios */
     private byte[] serializar(VideoJuego juego) throws IOException {
         try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 ObjectOutputStream oos = new ObjectOutputStream(bos)) {
@@ -109,7 +96,6 @@ public class FicheroAleatorio extends GestionFichero {
         }
     }
 
-    /** Deserializa un array de bytes a un objeto VideoJuego. */
     private VideoJuego deserializar(byte[] datos) throws IOException, ClassNotFoundException {
         try (ByteArrayInputStream bis = new ByteArrayInputStream(datos);
                 ObjectInputStream ois = new ObjectInputStream(bis)) {
@@ -117,12 +103,13 @@ public class FicheroAleatorio extends GestionFichero {
         }
     }
 
-    // --- Implementación de Métodos de la Interfaz ---
+    // --- Implementación de Métodos de SistemaPersistencia ---
 
     @Override
     public void guardarVideoJuego(String idUsuario, VideoJuego juego) throws ExcepcionDePersistencia {
-        if (buscarIndicePorId(idUsuario, juego.obtenerId()) != null) {
-            throw new ExcepcionDePersistencia("Ya existe un videojuego con el ID: " + juego.obtenerId());
+        RegistroIndice existente = buscarIndicePorId(idUsuario, juego.obtenerId());
+        if (existente != null && existente.activo) {
+            throw new ExcepcionDePersistencia("Ya existe un videojuego activo con el ID: " + juego.obtenerId());
         }
 
         File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
@@ -132,13 +119,10 @@ public class FicheroAleatorio extends GestionFichero {
                 RandomAccessFile rafIndice = new RandomAccessFile(ficheroIndice, "rw")) {
 
             byte[] datosJuego = serializar(juego);
-
-            // Escribir en el fichero de datos (siempre al final)
             long posicion = rafDatos.length();
             rafDatos.seek(posicion);
             rafDatos.write(datosJuego);
 
-            // Escribir en el fichero de índice (siempre al final)
             RegistroIndice nuevoRegistro = new RegistroIndice(juego.obtenerId(), posicion, datosJuego.length, true);
             rafIndice.seek(rafIndice.length());
             nuevoRegistro.escribir(rafIndice);
@@ -169,41 +153,20 @@ public class FicheroAleatorio extends GestionFichero {
 
     @Override
     public List<VideoJuego> listaCompletaVideoJuego(String idUsuario) throws ExcepcionDePersistencia {
-        List<VideoJuego> juegos = new ArrayList<>();
-        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
-        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
-
-        if (!ficheroIndice.exists() || !ficheroDatos.exists()) {
-            return juegos;
-        }
-
-        try (RandomAccessFile rafIndice = new RandomAccessFile(ficheroIndice, "r");
-                RandomAccessFile rafDatos = new RandomAccessFile(ficheroDatos, "r")) {
-
-            long numeroRegistros = rafIndice.length() / TAMANIO_REGISTRO_INDICE;
-            for (int i = 0; i < numeroRegistros; i++) {
-                rafIndice.seek(i * TAMANIO_REGISTRO_INDICE);
-                RegistroIndice registro = RegistroIndice.leer(rafIndice);
-
-                if (registro.activo) {
-                    rafDatos.seek(registro.posicion);
-                    byte[] buffer = new byte[registro.longitud];
-                    rafDatos.readFully(buffer);
-                    juegos.add(deserializar(buffer));
-                }
-            }
-        } catch (IOException | ClassNotFoundException e) {
-            throw new ExcepcionDePersistencia("Error al listar los videojuegos.", e);
-        }
-        return juegos;
+        return leerTodosLosRegistros(idUsuario).stream()
+                .filter(VideoJuego::estaActivo)
+                .collect(Collectors.toList());
     }
 
     @Override
     public void actualizarVideoJuego(String idUsuario, VideoJuego juegoActualizado) throws ExcepcionDePersistencia {
-        // La estrategia es marcar el antiguo como borrado y añadir el nuevo al final.
-        // La compactación limpiará los datos antiguos.
+        RegistroIndice registroExistente = buscarIndicePorId(idUsuario, juegoActualizado.obtenerId());
+        if (registroExistente == null) {
+            throw new ExcepcionDePersistencia(
+                    "No se puede actualizar un videojuego que no existe. ID: " + juegoActualizado.obtenerId());
+        }
+
         eliminarVideoJuego(idUsuario, juegoActualizado.obtenerId());
-        // Nos aseguramos de que el juego a guardar esté activo
         juegoActualizado.ponerActivo(true);
         guardarVideoJuego(idUsuario, juegoActualizado);
     }
@@ -218,15 +181,15 @@ public class FicheroAleatorio extends GestionFichero {
         try (RandomAccessFile rafIndice = new RandomAccessFile(ficheroIndice, "rw")) {
             long numeroRegistros = rafIndice.length() / TAMANIO_REGISTRO_INDICE;
             for (int i = 0; i < numeroRegistros; i++) {
-                long posicionRegistro = i * TAMANIO_REGISTRO_INDICE;
+                long posicionRegistro = (long) i * TAMANIO_REGISTRO_INDICE;
                 rafIndice.seek(posicionRegistro);
                 RegistroIndice registro = RegistroIndice.leer(rafIndice);
 
                 if (registro.id.equals(juegoId) && registro.activo) {
                     registro.activo = false; // Borrado lógico
-                    rafIndice.seek(posicionRegistro); // Volvemos a la posición para sobrescribir
+                    rafIndice.seek(posicionRegistro);
                     registro.escribir(rafIndice);
-                    return; // Termina la función
+                    return;
                 }
             }
             throw new ExcepcionDePersistencia("No se encontró un videojuego activo con el ID " + juegoId);
@@ -238,62 +201,101 @@ public class FicheroAleatorio extends GestionFichero {
     @Override
     public void compactarDatos(String idUsuario) throws ExcepcionDePersistencia {
         List<VideoJuego> juegosActivos = listaCompletaVideoJuego(idUsuario);
+        escribirTodosLosJuegos(idUsuario, juegosActivos);
+    }
 
-        // Nombres de ficheros temporales
-        File ficheroDatosTemp = new File(
-                obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS).getAbsolutePath() + ".tmp");
-        File ficheroIndiceTemp = new File(
-                obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE).getAbsolutePath() + ".tmp");
-
-        // Escribimos los datos activos en los ficheros temporales
-        try (RandomAccessFile rafDatosTemp = new RandomAccessFile(ficheroDatosTemp, "rw");
-                RandomAccessFile rafIndiceTemp = new RandomAccessFile(ficheroIndiceTemp, "rw")) {
-
-            for (VideoJuego juego : juegosActivos) {
-                byte[] datosJuego = serializar(juego);
-                long posicion = rafDatosTemp.length();
-                rafDatosTemp.seek(posicion);
-                rafDatosTemp.write(datosJuego);
-
-                RegistroIndice nuevoRegistro = new RegistroIndice(juego.obtenerId(), posicion, datosJuego.length, true);
-                rafIndiceTemp.seek(rafIndiceTemp.length());
-                nuevoRegistro.escribir(rafIndiceTemp);
-            }
-        } catch (IOException e) {
-            throw new ExcepcionDePersistencia("Error durante la creación de ficheros temporales para compactar.", e);
+    @Override // CORREGIDO: Se añade la anotación @Override.
+    public List<VideoJuego> leerTodosLosRegistros(String idUsuario) throws ExcepcionDePersistencia {
+        List<VideoJuego> todosLosJuegos = new ArrayList<>();
+        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        if (!ficheroIndice.exists()) {
+            return todosLosJuegos;
         }
 
-        // Reemplazar los ficheros originales con los temporales
-        File ficheroDatosOriginal = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
-        File ficheroIndiceOriginal = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+        try (RandomAccessFile rafIndice = new RandomAccessFile(ficheroIndice, "r");
+                RandomAccessFile rafDatos = new RandomAccessFile(
+                        obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS), "r")) {
 
-        try {
-            ficheroDatosOriginal.delete();
-            ficheroIndiceOriginal.delete();
-            if (!ficheroDatosTemp.renameTo(ficheroDatosOriginal)
-                    || !ficheroIndiceTemp.renameTo(ficheroIndiceOriginal)) {
-                throw new IOException("No se pudo renombrar los ficheros temporales.");
+            long numRegistros = rafIndice.length() / TAMANIO_REGISTRO_INDICE;
+            for (int i = 0; i < numRegistros; i++) {
+                rafIndice.seek((long) i * TAMANIO_REGISTRO_INDICE);
+                RegistroIndice registro = RegistroIndice.leer(rafIndice);
+
+                rafDatos.seek(registro.posicion);
+                byte[] buffer = new byte[registro.longitud];
+                rafDatos.readFully(buffer);
+                todosLosJuegos.add(deserializar(buffer));
+            }
+        } catch (IOException | ClassNotFoundException e) {
+            throw new ExcepcionDePersistencia("Error al leer todos los registros para migración.", e);
+        }
+        return todosLosJuegos;
+    }
+
+    @Override
+    public void escribirTodosLosJuegos(String idUsuario, List<VideoJuego> juegos) throws ExcepcionDePersistencia {
+        File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
+        File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+
+        ficheroDatos.delete();
+        ficheroIndice.delete();
+
+        try (RandomAccessFile rafDatos = new RandomAccessFile(ficheroDatos, "rw");
+                RandomAccessFile rafIndice = new RandomAccessFile(ficheroIndice, "rw")) {
+
+            for (VideoJuego juego : juegos) {
+                byte[] datosJuego = serializar(juego);
+                long posicion = rafDatos.length();
+                rafDatos.seek(posicion);
+                rafDatos.write(datosJuego);
+
+                RegistroIndice nuevoRegistro = new RegistroIndice(juego.obtenerId(), posicion, datosJuego.length,
+                        juego.estaActivo());
+                rafIndice.seek(rafIndice.length());
+                nuevoRegistro.escribir(rafIndice);
             }
         } catch (IOException e) {
-            throw new ExcepcionDePersistencia("Error al reemplazar los ficheros originales durante la compactación.",
-                    e);
+            throw new ExcepcionDePersistencia("Error al reconstruir ficheros durante la escritura total.", e);
         }
     }
 
-    // El resto de métodos (importar, exportar, copia) pueden delegar en la lógica
-    // ya existente
-    // o requerir implementaciones específicas si el formato cambia.
-    // Por simplicidad, la copia de seguridad copiará ambos ficheros.
+    @Override
+    public String analizarFichero(String idUsuario) {
+        File fDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
+        File fIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
+
+        if (!fDatos.exists() || !fIndice.exists()) {
+            return "Los ficheros para el modo Acceso Aleatorio aún no han sido creados.";
+        }
+        try {
+            long tamanoDatos = fDatos.length();
+            long tamanoIndice = fIndice.length();
+            long tamanoTotal = tamanoDatos + tamanoIndice;
+            List<VideoJuego> juegos = listaCompletaVideoJuego(idUsuario);
+            DecimalFormat df = new DecimalFormat("#.##");
+            String tamanoFormateado = (tamanoTotal < 1024) ? tamanoTotal + " B"
+                    : df.format(tamanoTotal / 1024.0) + " KB";
+
+            return String.format("--- Análisis de Fichero ---\n" +
+                    "Tipo de Almacenamiento: Fichero de Acceso Aleatorio\n" +
+                    "Ruta Fichero Datos: %s\n" +
+                    "Ruta Fichero Índice: %s\n" +
+                    "Número de Registros Activos: %d\n" +
+                    "Tamaño Total en Disco: %s (%d bytes)",
+                    fDatos.getAbsolutePath(), fIndice.getAbsolutePath(), juegos.size(), tamanoFormateado, tamanoTotal);
+        } catch (ExcepcionDePersistencia e) {
+            return "Error al analizar los ficheros: " + e.getMessage();
+        }
+    }
 
     @Override
     public void creacionCopia(String idUsuario) throws ExcepcionDePersistencia {
         File dirUsuario = new File(DIRECTORIO_RAIZ, idUsuario);
         File dirCopia = new File(dirUsuario, SUBDIRECTORIO_COPIAS);
-        if (!dirCopia.exists()) {
+        if (!dirCopia.exists())
             dirCopia.mkdirs();
-        }
 
-        String marcaDeTiempo = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        String marcaDeTiempo = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(java.time.LocalDateTime.now());
 
         File ficheroDatos = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS);
         File ficheroIndice = obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE);
@@ -312,26 +314,24 @@ public class FicheroAleatorio extends GestionFichero {
         }
     }
 
-    // Los métodos de importación/exportación a CSV se mantienen conceptualmente,
-    // pero ahora operan sobre la lista de objetos.
-    // ... (Estos métodos se dejan como ejercicio o se pueden implementar siguiendo
-    // la lógica de FicheroSecuencial
-    // usando listaCompletaVideojuego para obtener los datos y guardarVideojuego
-    // para insertarlos)
     @Override
-    public void exportarVideoJuego(String idUsuario, String rutaArchivo) throws ExcepcionDePersistencia {
-        throw new UnsupportedOperationException(
-                "Exportar a CSV no está implementado para FicheroAleatorio en este momento.");
+    public List<File> obtenerFicherosDeDatos(String idUsuario) {
+        return Arrays.asList(
+                obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_DATOS),
+                obtenerRutaFicheroUsuario(idUsuario, NOMBRE_BASE + EXTENSION_INDICE));
     }
+
+    // --- MÉTODOS AÑADIDOS PARA CORREGIR EL ERROR DE COMPILACIÓN ---
 
     @Override
     public void importarVideoJuego(String idUsuario, String rutaArchivo) throws ExcepcionDePersistencia {
         throw new UnsupportedOperationException(
-                "Importar desde CSV no está implementado para FicheroAleatorio en este momento.");
+                "La importación desde CSV no es compatible con el modo de Fichero Aleatorio.");
     }
 
     @Override
-    public List<VideoJuego> transacionVideoJuego(String idUsuario) throws ExcepcionDePersistencia {
-        return listaCompletaVideoJuego(idUsuario);
+    public void exportarVideoJuego(String idUsuario, String rutaArchivo) throws ExcepcionDePersistencia {
+        throw new UnsupportedOperationException(
+                "La exportación a CSV no es compatible con el modo de Fichero Aleatorio.");
     }
 }
